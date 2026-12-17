@@ -17,6 +17,11 @@
     Au.musicOn = Save.p.settings.music; Au.sfxOn = Save.p.settings.sfx;
     const info = SR.Native.info();
     $('splash-ver').textContent = (/^\d/.test(info.versionName) ? 'v' : '') + info.versionName;
+    Art.loadSprites().then(() => UI.bootArt());
+    wire();
+    setInterval(UI.everySecond, 1000);
+  };
+  UI.bootArt = function () {
     drawSplashArt();
     // warm up the art caches while the bar fills
     let i = 0;
@@ -28,8 +33,6 @@
     };
     tick();
     $('splash-go').onclick = () => { Au.init(); Au.play('click'); UI.enterMenu(); SR.Native.checkUpdate(false); UI.maybeSuggestInstall(); };
-    wire();
-    setInterval(UI.everySecond, 1000);
   };
   function drawSplashArt() {
     const c = $('splash-art'), ctx = c.getContext('2d');

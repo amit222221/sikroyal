@@ -413,3 +413,5 @@ b, .btn, .tab-title, .sec, .out, .arena-name, .res-title, .mm-title, .vs-side b,
   transition: opacity .08s; box-shadow: 0 0 0 3px #fff, 0 12px 20px rgba(0,0,0,0.5); }
 #b-ghost.on { opacity: 0.95; }
 .deck-row { grid-template-columns: repeat(4, 1fr); gap: 8px 7px; }
+
+#b-bg, #b-3d { position: absolute; inset: 0; pointer-events: none; }

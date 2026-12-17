@@ -33,6 +33,47 @@
     ell(ctx, x + lookX * r * 0.35 - r * 0.2, y - r * 0.3, r * 0.18, r * 0.18); ctx.fillStyle = '#fff'; ctx.fill();
   }
 
+  // ---------- IMAGE SPRITES (generated art) ----------
+  // img/<id>.png = blue (ally) version, img/<id>_red.png = enemy version. A card without
+  // images falls back to its code-drawn DRAW.<id>. h = drawn height in tiles at unit scale 1.
+  const SPRITE_DEFS = {
+    ironguard: { h: 1.8, flying: false },
+  };
+  const SPRITES = {};
+  function loadSprites() {
+    const jobs = [];
+    for (const id in SPRITE_DEFS) for (const team of [0, 1]) {
+      jobs.push(new Promise(res => {
+        const im = new Image();
+        im.onload = () => { (SPRITES[id] = SPRITES[id] || [])[team] = im; res(); };
+        im.onerror = () => res();
+        im.src = 'img/' + id + (team ? '_red' : '') + '.png';
+      }));
+    }
+    return Promise.all(jobs);
+  }
+  function drawSprite(ctx, card, s, o, drop, squash) {
+    const def = SPRITE_DEFS[card], im = SPRITES[card][o.team || 0] || SPRITES[card][0];
+    const t = o.t || 0, fx = o.faceX || 1;
+    const h = s * def.h, w = h * im.width / im.height;
+    const hover = def.flying ? s * 1.1 + Math.sin(t * 4) * s * 0.08 : 0;
+    // walk: hop + sway; idle: breathing; attack: wind-up then lunge
+    const step = o.moving ? Math.sin(o.walk * 6.5) : 0;
+    const hop = o.moving ? Math.abs(step) * s * 0.09 : 0;
+    const breathe = o.moving ? 1 : 1 + Math.sin(t * 2.4) * 0.018;
+    const p = atkPhase(o, 0.42);
+    let lean = step * 0.07, lunge = 0, sx = 1, sy = breathe;
+    if (p >= 0) {
+      if (p < 0.35) { lean = -0.12 * (p / 0.35); sy *= 1 - 0.05 * (p / 0.35); }
+      else { const k = Math.sin(Math.min(1, (p - 0.35) / 0.4) * Math.PI); lean = 0.22 * k; lunge = k * s * 0.22; sx *= 1 + 0.06 * k; }
+    }
+    shadow(ctx, 0, 0, w * 0.36, w * 0.13, def.flying ? 0.16 : 0.3);
+    ctx.translate(lunge * fx, -hop - drop - hover);
+    ctx.scale(fx * sx, squash * sy);
+    ctx.rotate(lean);
+    ctx.drawImage(im, -w / 2, -h * 0.96, w, h);
+  }
+
   // ---------- UNITS ----------
   // o: { team, t, walk, moving, atk (seconds since attack, or 9), hit (seconds since hit), faceX, face, deploy(0..1 remaining), aim }
   function drawUnit(ctx, card, x, y, s, o) {
@@ -46,8 +87,8 @@
     ctx.globalAlpha = (o.alpha == null ? 1 : o.alpha) * Math.min(1, 0.35 + appear);
     ctx.translate(x, y);
     const flash = o.hit != null && o.hit < 0.09;
-    const fn = DRAW[card] || DRAW.mudlings;
-    fn(ctx, s, col, o, drop, squash);
+    if (SPRITES[card] && SPRITES[card][0]) drawSprite(ctx, card, s, o, drop, squash);
+    else (DRAW[card] || DRAW.mudlings)(ctx, s, col, o, drop, squash);
     if (flash) { // white hit flash drawn as an additive overlay
       ctx.globalCompositeOperation = 'source-atop';
     }
@@ -533,6 +574,9 @@
       ctx.globalCompositeOperation = 'lighter';
       ell(ctx, w * 0.55, h * 0.9, w * 0.45, h * 0.1); ctx.fillStyle = radial(ctx, w * 0.55, h * 0.9, w * 0.45, 'rgba(255,190,80,0.8)', 'rgba(255,80,20,0)', 0, 0); ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
+    } else if (SPRITES[cardId] && SPRITES[cardId][0]) {
+      const im = SPRITES[cardId][0], ph = h * 0.92, pw = ph * im.width / im.height;
+      ctx.drawImage(im, (w - pw) / 2, h - ph * 0.97, pw, ph);
     } else if (cardId === 'sparkbolt') {
       for (let i = 0; i < 20; i++) { ctx.fillStyle = `rgba(200,230,255,${0.2 + (i * 37 % 10) / 20})`; ctx.fillRect((i * 53) % w, (i * 97) % (h * 0.6), 1.5, 1.5); }
       drawSpark(ctx, w * 0.5, h * 0.88, w * 0.11, 1, 0.37, 3.2);
@@ -692,5 +736,5 @@
     return c;
   }
 
-  SR.Art = { TEAM, ARENAS, drawUnit, drawTower, drawRubble, drawProjectile, drawComet, drawSpark, cardPortrait, drawArena, drawRiverAndBridges, arenaPreview, shade, hexA, ell, rrect, ink, radial };
+  SR.Art = { TEAM, ARENAS, loadSprites, SPRITES, drawUnit, drawTower, drawRubble, drawProjectile, drawComet, drawSpark, cardPortrait, drawArena, drawRiverAndBridges, arenaPreview, shade, hexA, ell, rrect, ink, radial };
 })(typeof self !== 'undefined' ? self : this);

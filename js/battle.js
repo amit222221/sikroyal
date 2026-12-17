@@ -29,6 +29,7 @@
     $('b-myname').textContent = SR.Save.p.name;
     $('battle').classList.remove('hidden');
     B.buildHand();
+    if (B.use3d) SR.R3D.clear();
     B.resize();
     Au.playTheme('battle' + B.arena.music);
     cancelAnimationFrame(B.raf);
@@ -50,6 +51,11 @@
     const W = root.innerWidth, H = root.innerHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    const bg = $('b-bg'), c3 = $('b-3d');
+    for (const c of [bg, c3]) { c.style.width = W + 'px'; c.style.height = H + 'px'; }
+    bg.width = cv.width; bg.height = cv.height;
+    // 3D battlefield (falls back to the 2D drawings if WebGL is unavailable)
+    if (B.use3d == null && SR.R3D) B.use3d = SR.R3D.init(c3);
     const top = $('b-top').getBoundingClientRect().bottom, tray = $('b-tray').getBoundingClientRect().top;
     const availH = tray - top, availW = W;
     const s = Math.min(availW / 18.6, availH / 32.5) * dpr;
@@ -59,6 +65,7 @@
     const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
     Art.drawArena(c.getContext('2d'), B.arena, ox, oy, s, 18, 32, c.width, c.height);
     B.arenaCache = c;
+    if (B.use3d) SR.R3D.resize(cv.width, cv.height, ox, oy, s, dpr);
   };
   // world (tiles) <-> screen (device px); the local player always sees their side at the bottom
   B.wx = x => B.layout.ox + (B.me === 1 ? 18 - x : x) * B.layout.s;
@@ -227,17 +234,24 @@
   // ---------- drawing ----------
   B.draw = function () {
     const L = B.layout, cv = $('b-canvas'), ctx = cv.getContext('2d'), s = B.s, S = L.s, t = B.rt;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (B.shake > 0) { const k = B.shake * S * 0.35; ctx.translate((Math.random() - 0.5) * k, (Math.random() - 0.5) * k); }
-    ctx.drawImage(B.arenaCache, 0, 0);
-    Art.drawRiverAndBridges(ctx, B.arena, L.ox, L.oy, S, 18, t);
-
-    // scorch marks under everything
+    const R3 = B.use3d ? SR.R3D : null;
+    let shX = 0, shY = 0;
+    if (B.shake > 0) { const k = B.shake * S * 0.35; shX = (Math.random() - 0.5) * k; shY = (Math.random() - 0.5) * k; }
+    // ground layer (arena, river, scorch marks, rubble, deploy zone)
+    const g = R3 ? $('b-bg').getContext('2d') : ctx;
+    g.setTransform(1, 0, 0, 1, shX, shY);
+    g.drawImage(B.arenaCache, 0, 0);
+    Art.drawRiverAndBridges(g, B.arena, L.ox, L.oy, S, 18, t);
     for (const p of B.parts) if (p.kind === 'scorch') {
       const a = 0.35 * (1 - p.life / p.max);
-      ctx.fillStyle = `rgba(40,20,10,${a})`; Art.ell(ctx, B.wx(p.x), B.wy(p.y), p.r * S * 0.8, p.r * S * 0.55); ctx.fill();
+      g.fillStyle = `rgba(40,20,10,${a})`; Art.ell(g, B.wx(p.x), B.wy(p.y), p.r * S * 0.8, p.r * S * 0.55); g.fill();
     }
-    if (B.drag && B.drag.over) B.drawDeployZone(ctx);
+    if (B.drag && B.drag.over) B.drawDeployZone(g);
+    if (R3) {
+      for (const r of B.rubble) Art.drawRubble(g, B.wx(r.x), B.wy(r.y) + S * 0.6, S, r.big);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.translate(shX, shY);
+      B.render3d(R3, s, t, S, shX, shY);
+    }
 
     // collect drawables sorted by screen y
     const items = [];
@@ -260,7 +274,7 @@
       items.push({ y: sy + (e.flying ? S * 3 : 0), f: () => Art.drawUnit(ctx, e.card, sx, sy, S * US(e.card), o), bar: e });
     }
     items.sort((a, b) => a.y - b.y);
-    for (const it of items) it.f();
+    if (!R3) for (const it of items) it.f();
 
     // projectiles
     for (const p of s.projectiles) {
@@ -281,8 +295,32 @@
     // health bars on top
     for (const it of items) if (it.bar) B.drawBar(ctx, it.bar, S);
     for (const e of s.entities) if (e.kind === 'tower') B.drawTowerBar(ctx, e, S);
-    if (B.drag && B.drag.over) B.drawPreview(ctx, S);
+    if (B.drag && B.drag.over && (!R3 || CARDS[B.drag.card].type === 'spell')) B.drawPreview(ctx, S);
     B.drawBanners(ctx, L);
+  };
+
+  B.render3d = function (R3, s, t, S, shX, shY) {
+    const byId = new Map(); for (const e of s.entities) byId.set(e.id, e);
+    const info = {
+      side: team => B.side(team),
+      byId: id => byId.get(id),
+      anim: e => {
+        const v = B.visOf(e.id);
+        if (e.kind === 'tower') return { t, atk: s.time - e.atkT, hit: B.rt - v.hitAt, active: e.active, deploy: 0, sinceLand: 9 };
+        const dt = CARDS[e.card].deployTime || 1;
+        return { t: t + e.id * 0.37, walk: e.walk, moving: e.moving, atk: s.time - e.atkT, hit: B.rt - v.hitAt,
+          deploy: e.deploy > 0 ? e.deploy / dt : 0, sinceLand: s.time - (e.spawnT + dt),
+          lifeK: e.kind === 'building' ? Math.max(0, e.life / CARDS[e.card].lifetime) : null };
+      },
+      ghost: null,
+    };
+    const d = B.drag;
+    if (d && d.over && CARDS[d.card].type !== 'spell') {
+      const c = CARDS[d.card];
+      info.ghost = { card: d.card, x: d.x, y: d.y, valid: d.valid, offs: [[0, 0]] };
+    }
+    // world shake: device px -> tiles
+    R3.render(s, B.me, t, info, (shX || shY) ? [-shX / S, shY / S * 1.3] : null);
   };
 
   B.drawParticles = function (ctx, S) {
@@ -303,7 +341,8 @@
     const damaged = e.hp < e.maxHp - 0.5;
     if (!damaged && e.kind !== 'building') return;
     const sx = B.wx(e.x), h = { mudlings: 1.0, flaretwins: 1.35, stonehorn: 2.1, gearwing: 2.5, thornspire: 2.75, ironguard: 1.5, glimmerbats: 1.9 }[e.card] || 1.4;
-    const sy = B.wy(e.y) - h * S * US(e.card);
+    const top3 = B.use3d && SR.R3D.topOf(e.card);
+    const sy = B.wy(e.y) - (top3 ? top3 + 0.35 : h * US(e.card)) * S;
     const w = S * Math.max(0.8, Math.min(1.6, c.radius * 2)), bh = S * 0.16;
     ctx.fillStyle = 'rgba(20,15,25,0.85)'; Art.rrect(ctx, sx - w / 2 - 2, sy - 2, w + 4, bh + 4, 4); ctx.fill();
     ctx.fillStyle = side === 0 ? '#5fb0ff' : '#ff5b6b'; Art.rrect(ctx, sx - w / 2, sy, Math.max(0, w * e.hp / e.maxHp), bh, 3); ctx.fill();
