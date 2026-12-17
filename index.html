@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a1036">
+<title>SIK ROYAL</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SIK ROYAL">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/favicon-32.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ SPLASH ============ -->
+  <section id="splash" class="screen">
+    <div class="splash-glow"></div>
+    <canvas id="splash-art" width="360" height="360"></canvas>
+    <h1 class="logo"><span>SIK</span><b>ROYAL</b></h1>
+    <div class="splash-bar"><i id="splash-fill"></i></div>
+    <button id="splash-go" class="btn btn-gold big hidden">TAP TO PLAY</button>
+    <div class="splash-ver" id="splash-ver"></div>
+  </section>
+
+  <!-- ============ MENU ============ -->
+  <section id="menu" class="screen hidden">
+    <header id="topbar">
+      <button id="tb-profile" class="chip profile-chip">
+        <span class="lvl-badge"><b id="tb-level">1</b></span>
+        <span class="pc-text"><span id="tb-name">Commander</span><span class="xpbar"><i id="tb-xp"></i></span></span>
+      </button>
+      <div class="chip res gold"><i class="ico coin"></i><b id="tb-gold">0</b></div>
+      <div class="chip res gems"><i class="ico gem"></i><b id="tb-gems">0</b></div>
+      <button id="tb-settings" class="icon-btn" aria-label="Settings"><i class="ico gear"></i></button>
+    </header>
+
+    <main id="tabs">
+      <!-- SHOP -->
+      <div class="tab" id="tab-shop">
+        <h2 class="tab-title">Shop</h2>
+        <div class="panel gift-panel">
+          <div class="gift-art"><i class="ico giftbox"></i></div>
+          <div class="gift-text"><b>Free Supply Drop</b><span id="gift-status">Ready!</span></div>
+          <button id="gift-btn" class="btn btn-green">CLAIM</button>
+        </div>
+        <h3 class="sec">Daily Offers</h3>
+        <div id="shop-offers" class="offer-grid"></div>
+        <h3 class="sec">Vaults</h3>
+        <div id="shop-vaults" class="offer-grid two"></div>
+        <h3 class="sec">Gold</h3>
+        <div id="shop-gold" class="offer-grid"></div>
+      </div>
+
+      <!-- CARDS -->
+      <div class="tab" id="tab-cards">
+        <h2 class="tab-title">Battle Deck</h2>
+        <div class="deck-row" id="deck-row"></div>
+        <div class="deck-avg">Average cost <b id="deck-avg">0</b> <span class="muted">· tap a card for details</span></div>
+        <div id="swap-hint" class="swap-hint hidden">Tap a deck card to swap in <b id="swap-name"></b> <button id="swap-cancel" class="btn btn-small btn-grey">Cancel</button></div>
+        <h3 class="sec">Collection <span class="muted" id="coll-count"></span></h3>
+        <div class="coll-grid" id="coll-grid"></div>
+      </div>
+
+      <!-- BATTLE (home) -->
+      <div class="tab active" id="tab-home">
+        <div class="arena-card" id="arena-card">
+          <canvas id="arena-preview" width="300" height="420"></canvas>
+          <div class="arena-info">
+            <div class="arena-num" id="arena-num">Arena 1</div>
+            <div class="arena-name" id="arena-name">Meadow Keep</div>
+            <div class="trophy-line"><i class="ico trophy"></i><b id="home-trophies">0</b></div>
+            <div class="arena-prog"><i id="arena-prog"></i><span id="arena-prog-txt"></span></div>
+          </div>
+        </div>
+        <div class="play-wrap">
+          <button id="play-btn" class="btn btn-gold play"><span>BATTLE</span><small>Practice vs AI · ranked</small></button>
+          <button id="online-btn" class="btn btn-blue play-sm"><span>ONLINE 1v1</span></button>
+        </div>
+        <div class="vault-slots" id="vault-slots"></div>
+      </div>
+
+      <!-- QUESTS -->
+      <div class="tab" id="tab-quests">
+        <h2 class="tab-title">Quests</h2>
+        <h3 class="sec">Daily Missions <span class="muted" id="quest-reset"></span></h3>
+        <div id="quest-list" class="list"></div>
+        <h3 class="sec">Achievements</h3>
+        <div id="ach-list" class="list"></div>
+      </div>
+
+      <!-- PROFILE -->
+      <div class="tab" id="tab-profile">
+        <h2 class="tab-title">Profile</h2>
+        <div class="panel profile-head">
+          <div class="lvl-badge big"><b id="pf-level">1</b></div>
+          <div class="pf-names"><b id="pf-name"></b><button id="pf-rename" class="btn btn-small btn-grey">Rename</button></div>
+        </div>
+        <div class="stat-grid" id="pf-stats"></div>
+        <h3 class="sec">Trophy Road</h3>
+        <div id="road" class="road"></div>
+        <h3 class="sec">Battle Log</h3>
+        <div id="history" class="list"></div>
+      </div>
+    </main>
+
+    <nav id="nav">
+      <button data-tab="shop"><i class="ico nav-shop"></i><span>Shop</span></button>
+      <button data-tab="cards"><i class="ico nav-cards"></i><span>Cards</span><em class="dot hidden" id="dot-cards"></em></button>
+      <button data-tab="home" class="active"><i class="ico nav-battle"></i><span>Battle</span></button>
+      <button data-tab="quests"><i class="ico nav-quests"></i><span>Quests</span><em class="dot hidden" id="dot-quests"></em></button>
+      <button data-tab="profile"><i class="ico nav-profile"></i><span>Profile</span></button>
+    </nav>
+  </section>
+
+  <!-- ============ MATCHMAKING ============ -->
+  <section id="mm" class="screen hidden">
+    <div class="mm-inner">
+      <div class="mm-title" id="mm-title">Searching for an opponent…</div>
+      <div class="mm-spinner"><i></i><i></i><i></i></div>
+      <div class="vs hidden" id="mm-vs">
+        <div class="vs-side me"><b id="vs-me"></b><span id="vs-me-t"></span></div>
+        <div class="vs-x">VS</div>
+        <div class="vs-side opp"><b id="vs-opp"></b><span id="vs-opp-t"></span></div>
+      </div>
+      <div class="mm-tip" id="mm-tip"></div>
+      <button id="mm-cancel" class="btn btn-grey">Cancel</button>
+    </div>
+  </section>
+
+  <!-- ============ BATTLE ============ -->
+  <section id="battle" class="screen hidden">
+    <canvas id="b-canvas"></canvas>
+    <div id="b-top">
+      <div class="b-player opp"><b id="b-oppname">Opponent</b><span><i class="ico trophy sm"></i><em id="b-opptroph">0</em></span></div>
+      <div class="b-crowns"><span class="cr opp" id="b-crown-opp">0</span><i class="ico crown"></i><span class="cr me" id="b-crown-me">0</span></div>
+      <div id="b-timer"><small id="b-timer-lbl">Time left</small><b id="b-timer-val">3:00</b></div>
+      <button id="b-menu" class="icon-btn small" aria-label="Menu"><i class="ico flag"></i></button>
+    </div>
+    <div id="b-toast"></div>
+    <div id="b-tray">
+      <div class="b-me-name" id="b-myname"></div>
+      <div class="b-next"><small>Next</small><canvas id="b-next-cv" width="70" height="84"></canvas><span id="b-next-cost" class="bc-cost mini"></span></div>
+      <div id="b-hand"></div>
+      <div id="b-elixir"><div class="drop"><b id="b-elixir-num">5</b></div><div class="bar"><i id="b-elixir-fill"></i><div class="ticks"></div></div></div>
+    </div>
+  </section>
+
+  <!-- ============ RESULT ============ -->
+  <section id="result" class="screen hidden">
+    <div class="res-inner">
+      <div class="res-title" id="res-title">VICTORY</div>
+      <div class="res-crowns" id="res-crowns"></div>
+      <div class="res-names"><span id="res-me"></span><span class="muted">vs</span><span id="res-opp"></span></div>
+      <div class="res-rewards" id="res-rewards"></div>
+      <button id="res-ok" class="btn btn-gold big">OK</button>
+    </div>
+  </section>
+
+  <!-- ============ OVERLAYS ============ -->
+  <div id="modal" class="modal hidden"><div class="modal-box" id="modal-box"></div></div>
+  <div id="toast"></div>
+</div>
+
+<script src="js/cards.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/save.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/net.js"></script>
+<script src="js/native.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

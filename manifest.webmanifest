@@ -1,0 +1,16 @@
+{
+  "name": "SIK ROYAL",
+  "short_name": "SIK ROYAL",
+  "description": "Real-time 1v1 tower battles. Deploy cards, destroy towers, climb the arenas.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#120a26",
+  "theme_color": "#1a1036",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
