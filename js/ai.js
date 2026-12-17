@@ -63,8 +63,12 @@
 
     // ---- 2. Spell for value (or to finish a tower) ----
     if (hand.includes('comet') && el >= CARDS.comet.cost) {
-      const spot = this.bestSplash(s, enemies, foeTowers);
+      const spot = this.bestSplash(s, enemies, foeTowers, 'comet');
       if (spot && spot.value >= 4.5) return { card: 'comet', x: spot.x, y: spot.y };
+    }
+    if (hand.includes('sparkbolt') && el >= CARDS.sparkbolt.cost) {
+      const spot = this.bestSplash(s, enemies, foeTowers, 'sparkbolt');
+      if (spot && spot.value >= 2.6) return { card: 'sparkbolt', x: spot.x, y: spot.y };
     }
 
     if (urgent) {
@@ -82,7 +86,7 @@
       const val = myPush.reduce((a, m) => a + CARDS[m.e.card].cost / (CARDS[m.e.card].count || 1), 0);
       if (val >= 3 && el >= 6) {
         const tank = myPush.find(m => m.e.card === 'stonehorn');
-        const sup = ['flaretwins', 'gearwing', 'mudlings'].find(c => hand.includes(c) && CARDS[c].cost <= el - 1);
+        const sup = ['flaretwins', 'gearwing', 'ironguard', 'glimmerbats', 'mudlings'].find(c => hand.includes(c) && CARDS[c].cost <= el - 1);
         if (sup) {
           const lead = tank || myPush.reduce((a, b) => (a.y < b.y ? a : b));
           const y = Math.max(17.5, Math.min(30, lead.y + (sup === 'mudlings' ? 1 : 2.5)));
@@ -100,6 +104,9 @@
         return { card: 'stonehorn', x: L === 'left' ? 5.5 : 12.5, y: 30.5 };
       }
       if (hand.includes('gearwing') && el >= 4) return { card: 'gearwing', x: laneX(L), y: 18 };
+      if (hand.includes('ironguard') && el >= 3 && hand.includes('flaretwins') && el >= 6) return { card: 'ironguard', x: laneX(L), y: 18 };
+      if (hand.includes('glimmerbats') && el >= 2 && leaking) return { card: 'glimmerbats', x: laneX(L), y: 18 };
+      if (hand.includes('ironguard') && el >= 3 && leaking) return { card: 'ironguard', x: laneX(L), y: 19 };
       if (hand.includes('flaretwins') && el >= 3 && leaking) return { card: 'flaretwins', x: laneX(L) + (L === 'left' ? 1 : -1), y: 27.5 };
       if (hand.includes('mudlings') && el >= 2 && leaking) return { card: 'mudlings', x: laneX(L), y: 17.6 };
       if (leaking && hand.includes('thornspire')) return { card: 'thornspire', x: 9, y: 22 };
@@ -121,7 +128,7 @@
     const air = units.some(u => u.e.flying);
     const allAir = units.every(u => u.e.flying);
     const tank = units.some(u => u.e.card === 'stonehorn');
-    const swarm = units.filter(u => u.e.card === 'mudlings').length >= 2;
+    const swarm = units.filter(u => u.e.card === 'mudlings' || u.e.card === 'glimmerbats').length >= 2;
     const ranged = units.some(u => u.e.card === 'flaretwins');
     let best = null, bs = -1e9;
     for (const id of hand) {
@@ -135,6 +142,8 @@
       if (id === 'mudlings') { if (tank) sc += 3.5; if (ranged) sc += 1.5; if (swarm) sc += 0.5; }
       if (id === 'flaretwins') { if (swarm) sc += 2.5; if (tank) sc += 1; sc += 1; }
       if (id === 'thornspire') { if (tank) sc += 3.5; if (swarm) sc += 1.5; sc += 1; }
+      if (id === 'ironguard') { if (swarm) sc -= 0.5; if (ranged) sc += 2; if (tank) sc += 1.5; sc += 1.2; }
+      if (id === 'glimmerbats') { if (tank) sc += 3; if (ranged && !swarm) sc += 1.5; if (swarm) sc -= 1; }
       if (id === 'gearwing') { if (!air && units.every(u => CARDS[u.e.card].targets !== 'both')) sc += 3; if (swarm) sc += 1.5; }
       if (sc > bs) { bs = sc; best = id; }
     }
@@ -150,6 +159,7 @@
       x = Math.max(1, Math.min(17, lead.x)); y = Math.max(17.6, Math.min(29, lead.y + 1.2));
     } else if (card === 'flaretwins') { x = lx + (lane === 'left' ? 2.2 : -2.2); y = 27.2; }
     else if (card === 'gearwing') { x = lx; y = 22.5; }
+    else if (card === 'ironguard' || card === 'glimmerbats') { x = Math.max(1, Math.min(17, lead.x)); y = Math.max(17.6, Math.min(29, lead.y + 1.5)); }
     else { x = lx; y = 22; }
     const ok = this.fix(s, card, x, y);
     return ok ? { card, x: ok[0], y: ok[1] } : null;
@@ -163,11 +173,11 @@
     return null;
   };
 
-  AI.prototype.bestSplash = function (s, enemies, foeTowers) {
-    const c = CARDS.comet, lvl = (s.players[this.team].levels.cards || {}).comet || 1;
+  AI.prototype.bestSplash = function (s, enemies, foeTowers, id) {
+    const c = CARDS[id], lvl = (s.players[this.team].levels.cards || {})[id] || 1;
     const dmg = SR.Data.statAt(c.dmg, lvl);
     let best = null;
-    const lead = 0.9; // the comet takes ~0.9 s to land: aim where troops will be
+    const lead = c.delay; // aim where troops will be when the spell lands
     const pts = enemies.map(u => ({ x: u.x, y: u.y + (u.e.moving ? (u.e.speed || 1) * lead * 0.8 : 0), u }));
     for (const p of pts) {
       let value = 0, kills = 0;

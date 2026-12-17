@@ -421,13 +421,12 @@
   UI.toast = function (msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); };
 
   // ======================= MATCH FLOW =======================
-  const TIPS = ['Stonehorn ignores troops. Swarm it with Mudlings!', 'Place Thorn Spire in the middle to pull attackers away from your towers.', 'Gearwing flies: Mudlings and Stonehorn can\'t hit it.', 'Comet Strike knocks small troops back. Great against Mudlings.', 'In the last minute you get 2× energy. Save up for a big push!', 'Destroying the Beacon (king) tower wins instantly with 3 crowns.', 'Hitting the Beacon early wakes it up. Careful with spells!'];
+  const TIPS = ['Stonehorn ignores troops. Swarm it with Mudlings!', 'Place Thorn Spire in the middle to pull attackers away from your towers.', 'Gearwing flies: Mudlings and Stonehorn can\'t hit it.', 'Comet Strike knocks small troops back. Great against Mudlings.', 'Spark Bolt lands instantly: perfect against Mudlings and Glimmerbats.', 'Ironguard is a cheap wall: put it in front of your Flare Twins.', 'In the last minute you get 2× energy. Save up for a big push!', 'Destroying the Beacon (king) tower wins instantly with 3 crowns.', 'Hitting the Beacon early wakes it up. Careful with spells!'];
   UI.startPractice = function () {
     if (!Save.p.tutorialDone) { Save.p.tutorialDone = true; Save.save(); UI.howToPlay(() => UI.startPractice()); return; }
     const p = Save.p, ai = Save.arenaIndex();
     const pool = ORDER.filter(id => CARDS[id].arena <= ai);
-    const oppDeck = pool.slice().sort(() => Math.random() - 0.5).slice(0, 5);
-    while (oppDeck.length < 5) oppDeck.push(pool[oppDeck.length % pool.length]);
+    const oppDeck = pool.slice().sort(() => Math.random() - 0.5).slice(0, SR.Data.DECK_SIZE);
     const avg = Math.round(Save.avgDeckLevel());
     const oppLevels = { cards: Object.fromEntries(ORDER.map(id => [id, Math.max(1, Math.min(MAX_LEVEL, avg + (Math.random() < 0.3 ? 1 : 0) - (Math.random() < 0.3 ? 1 : 0)))])), tower: Save.towerLevel() };
     const opp = { name: Save.botName(), trophies: Math.max(0, p.trophies + Math.round((Math.random() - 0.5) * 60)) };

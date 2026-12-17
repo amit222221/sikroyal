@@ -1,7 +1,7 @@
 /* SIK ROYAL — card catalogue. Shared by the client and the online server (UMD).
  * Every number here is the LEVEL 1 value; stats grow 10% per level (see statAt).
  * To add a card: add an entry here, give it a drawer in art.js (SR.Art.drawUnit) and,
- * if it needs new behaviour, a branch in sim.js. Nothing else is hard-coded to these six. */
+ * if it needs new behaviour, a branch in sim.js. Nothing else is hard-coded to the card list. */
 (function (root) {
   'use strict';
 
@@ -42,6 +42,25 @@
       radius: 1.0, mass: 1000, lifetime: 35, projectile: { kind: 'thorn', speed: 13 }, deployTime: 1.0, arena: 0,
       desc: 'An enchanted bramble tower that spits iron-hard thorns. Pulls attackers away from your towers. Withers after 35 seconds.',
     },
+    ironguard: {
+      id: 'ironguard', name: 'Ironguard', type: 'troop', role: 'Melee', rarity: 'common', cost: 3,
+      count: 1, hp: 1420, dmg: 168, hitSpeed: 1.2, speed: SPEED.medium, speedLabel: 'Medium',
+      range: 0.8, sight: 5.5, targets: 'ground', flying: false, radius: 0.55, mass: 6,
+      deployTime: 1.0, arena: 0,
+      desc: 'A stubborn shield-bearer in a dented helmet. Soaks up hits for cheap and swings a heavy blade at anything on the ground.',
+    },
+    glimmerbats: {
+      id: 'glimmerbats', name: 'Glimmerbats', type: 'troop', role: 'Air swarm', rarity: 'common', cost: 2,
+      count: 3, hp: 90, dmg: 72, hitSpeed: 1.0, speed: SPEED.veryfast, speedLabel: 'Very fast',
+      range: 0.6, sight: 5.5, targets: 'both', flying: true, radius: 0.32, mass: 1,
+      deployTime: 1.0, arena: 0,
+      desc: 'Three glowing cave bats that dive at anything, flying or not. Fragile, but almost nothing on the ground can swat them.',
+    },
+    sparkbolt: {
+      id: 'sparkbolt', name: 'Spark Bolt', type: 'spell', role: 'Quick spell', rarity: 'rare', cost: 2,
+      dmg: 205, towerPct: 0.3, splash: 1.9, delay: 0.25, knockback: 0, arena: 0,
+      desc: 'A crack of lightning that lands almost instantly. Wipes out swarms and finishes off weakened troops.',
+    },
     comet: {
       id: 'comet', name: 'Comet Strike', type: 'spell', role: 'Spell', rarity: 'legendary', cost: 4,
       dmg: 390, towerPct: 0.32, splash: 2.6, delay: 0.9, knockback: 1.2, arena: 1,
@@ -62,7 +81,7 @@
   };
 
   const MAX_LEVEL = 10;
-  const DECK_SIZE = 5;
+  const DECK_SIZE = 8;
 
   function statAt(base, level) { return Math.round(base * Math.pow(1.1, Math.max(0, level - 1))); }
 

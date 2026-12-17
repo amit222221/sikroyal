@@ -1,6 +1,6 @@
-/* SIK ROYAL web app: works offline after the first visit, and always takes the newest files
+﻿/* SIK ROYAL web app: works offline after the first visit, and always takes the newest files
  * when online (network first), so publishing new files updates every player automatically. */
-const CACHE = 'sikroyal-v2';
+const CACHE = 'sikroyal-v3';
 const FILES = ['./', './index.html', './style.css', './manifest.webmanifest', './icons/icon-192.png', './icons/apple-touch-icon.png',
   './js/cards.js', './js/sim.js', './js/art.js', './js/audio.js', './js/ai.js', './js/save.js', './js/battle.js', './js/net.js', './js/native.js', './js/ui.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });

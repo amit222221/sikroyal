@@ -48,7 +48,7 @@
     for (const id of SR.Data.ORDER) cards[id] = { level: 1, count: 0, unlocked: CARDS[id].arena === 0 };
     return {
       v: 1, name: 'Commander' + rint(100, 999), created: now(), level: 1, xp: 0, gold: 150, gems: 40,
-      trophies: 0, maxTrophies: 0, cards, deck: ['mudlings', 'flaretwins', 'stonehorn', 'gearwing', 'thornspire'],
+      trophies: 0, maxTrophies: 0, cards, deck: ['mudlings', 'flaretwins', 'stonehorn', 'gearwing', 'thornspire', 'ironguard', 'glimmerbats', 'sparkbolt'],
       vaults: [null, null, null, null], vaultCycle: 0,
       stats: { battles: 0, wins: 0, losses: 0, draws: 0, threeCrowns: 0, towers: 0, crowns: 0, played: 0, dmg: 0, cardUse: {} },
       quests: null, achievements: {}, history: [], freeGiftAt: 0, shop: null,
@@ -62,6 +62,9 @@
       try { const raw = root.localStorage.getItem(KEY); this.p = raw ? Object.assign(fresh(), JSON.parse(raw)) : fresh(); }
       catch (e) { this.p = fresh(); }
       for (const id of SR.Data.ORDER) if (!this.p.cards[id]) this.p.cards[id] = { level: 1, count: 0, unlocked: CARDS[id].arena === 0 };
+      // Older saves had 5-card decks: top the deck up to DECK_SIZE with unlocked cards.
+      this.p.deck = this.p.deck.filter(id => CARDS[id] && this.p.cards[id].unlocked);
+      for (const id of SR.Data.ORDER) if (this.p.deck.length < DECK_SIZE && this.p.cards[id].unlocked && !this.p.deck.includes(id)) this.p.deck.push(id);
       this.refreshDaily();
       this.checkArenaUnlocks();
       return this.p;

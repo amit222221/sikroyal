@@ -40,6 +40,10 @@
     Au.stopTheme();
   };
 
+  // Units are drawn larger than their collision size so they read well on a phone.
+  const UNIT_SCALE = { thornspire: 1.25, stonehorn: 1.45, gearwing: 1.55 }, US = id => UNIT_SCALE[id] || 1.75;
+  B.US = US;
+
   // ---------- layout ----------
   B.resize = function () {
     const cv = $('b-canvas'), dpr = Math.min(2, root.devicePixelRatio || 1);
@@ -165,8 +169,14 @@
           break;
         }
         case 'kingAwake': B.burst(e.x, e.y - 0.5, 'spark', 14, 1.5, Art.TEAM[B.side(e.team)].light, 2.5); break;
-        case 'spellCast': if (e.card === 'comet') Au.play('cometFall'); break;
+        case 'spellCast': if (e.card === 'comet') Au.play('cometFall'); else Au.play('shoot', 'bolt'); break;
         case 'spellImpact': {
+          if (e.card === 'sparkbolt') {
+            B.burst(e.x, e.y, 'spark', 26, e.radius, '#bfe8ff', 0.3);
+            B.ring(e.x, e.y, e.radius, 'rgba(170,225,255,0.95)');
+            B.shake = Math.max(B.shake, 0.18); Au.play('hit', 'bolt'); B.vibrate(25);
+            break;
+          }
           B.burst(e.x, e.y, 'fire', 34, e.radius, null, 0.2);
           B.burst(e.x, e.y, 'debris', 12, e.radius * 0.8, '#7a5a3a', 0.3);
           B.ring(e.x, e.y, e.radius, 'rgba(255,200,90,0.95)');
@@ -247,7 +257,7 @@
         if (tg) { const want = Math.atan2(B.wy(tg.y) - sy, B.wx(tg.x) - sx); v.aim += Math.atan2(Math.sin(want - v.aim), Math.cos(want - v.aim)) * 0.2; }
         o.aim = v.aim;
       }
-      items.push({ y: sy + (e.flying ? S * 3 : 0), f: () => Art.drawUnit(ctx, e.card, sx, sy, S, o), bar: e });
+      items.push({ y: sy + (e.flying ? S * 3 : 0), f: () => Art.drawUnit(ctx, e.card, sx, sy, S * US(e.card), o), bar: e });
     }
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.f();
@@ -264,7 +274,8 @@
     for (const sp of s.spells) {
       const k = 1 - sp.t / sp.total;
       if (B.side(sp.team) === 1) { ctx.fillStyle = 'rgba(255,60,60,0.18)'; Art.ell(ctx, B.wx(sp.x), B.wy(sp.y), CARDS[sp.card].splash * S, CARDS[sp.card].splash * S * 0.7); ctx.fill(); }
-      Art.drawComet(ctx, B.wx(sp.x), B.wy(sp.y), S, k, t);
+      if (sp.card === 'sparkbolt') Art.drawSpark(ctx, B.wx(sp.x), B.wy(sp.y), S, k, t, CARDS[sp.card].splash);
+      else Art.drawComet(ctx, B.wx(sp.x), B.wy(sp.y), S, k, t);
     }
     B.drawParticles(ctx, S);
     // health bars on top
@@ -291,8 +302,8 @@
     const side = B.side(e.team), c = CARDS[e.card];
     const damaged = e.hp < e.maxHp - 0.5;
     if (!damaged && e.kind !== 'building') return;
-    const sx = B.wx(e.x), h = { mudlings: 1.0, flaretwins: 1.35, stonehorn: 2.1, gearwing: 2.5, thornspire: 2.75 }[e.card] || 1.4;
-    const sy = B.wy(e.y) - h * S;
+    const sx = B.wx(e.x), h = { mudlings: 1.0, flaretwins: 1.35, stonehorn: 2.1, gearwing: 2.5, thornspire: 2.75, ironguard: 1.5, glimmerbats: 1.9 }[e.card] || 1.4;
+    const sy = B.wy(e.y) - h * S * US(e.card);
     const w = S * Math.max(0.8, Math.min(1.6, c.radius * 2)), bh = S * 0.16;
     ctx.fillStyle = 'rgba(20,15,25,0.85)'; Art.rrect(ctx, sx - w / 2 - 2, sy - 2, w + 4, bh + 4, 4); ctx.fill();
     ctx.fillStyle = side === 0 ? '#5fb0ff' : '#ff5b6b'; Art.rrect(ctx, sx - w / 2, sy, Math.max(0, w * e.hp / e.maxHp), bh, 3); ctx.fill();
@@ -324,10 +335,16 @@
     const L = B.layout, S = L.s, c = CARDS[B.drag.card];
     if (c.type === 'spell') return;
     // shade every tile the player may NOT deploy on
-    ctx.fillStyle = 'rgba(255,40,40,0.16)';
-    for (let ty = 0; ty < 32; ty++) for (let tx = 0; tx < 18; tx++) {
-      if (Sim.placementError(B.s, B.me, 'mudlings', tx + 0.5, ty + 0.5) === 'You can only deploy on your side') ctx.fillRect(B.wx(tx + (B.me === 1 ? 1 : 0)), B.wy(ty + (B.me === 1 ? 1 : 0)), S + 0.5, S + 0.5);
+    // The forbidden area only changes when a tower falls, so it is computed once per drag.
+    const d = B.drag;
+    if (!d.zone) {
+      d.zone = [];
+      for (let ty = 0; ty < 32; ty++) for (let tx = 0; tx < 18; tx++)
+        if (Sim.placementError(B.s, B.me, 'mudlings', tx + 0.5, ty + 0.5) === 'You can only deploy on your side') d.zone.push(tx, ty);
     }
+    ctx.fillStyle = 'rgba(255,40,40,0.16)'; ctx.beginPath();
+    for (let i = 0; i < d.zone.length; i += 2) ctx.rect(B.wx(d.zone[i] + (B.me === 1 ? 1 : 0)), B.wy(d.zone[i + 1] + (B.me === 1 ? 1 : 0)), S + 0.5, S + 0.5);
+    ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.setLineDash([S * 0.3, S * 0.2]); ctx.lineWidth = S * 0.06;
     const yLine = B.wy(B.me === 0 ? 17 : 15); ctx.beginPath(); ctx.moveTo(L.ox, yLine); ctx.lineTo(L.ox + 18 * S, yLine); ctx.stroke(); ctx.setLineDash([]);
   };
@@ -341,8 +358,8 @@
     }
     if (c.type === 'building') { ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = S * 0.05; ctx.setLineDash([S * 0.2, S * 0.15]); Art.ell(ctx, sx, sy, c.range * S, c.range * S); ctx.stroke(); ctx.setLineDash([]); }
     ctx.fillStyle = ok ? 'rgba(255,255,255,0.28)' : 'rgba(255,60,60,0.3)'; Art.ell(ctx, sx, sy, S * Math.max(0.7, c.radius * 1.6), S * Math.max(0.5, c.radius * 1.1)); ctx.fill();
-    const offs = c.count === 2 ? [[-0.55, 0], [0.55, 0]] : c.count === 4 ? [[-0.5, -0.45], [0.5, -0.45], [-0.5, 0.45], [0.5, 0.45]] : [[0, 0]];
-    for (const [ox, oy] of offs) Art.drawUnit(ctx, d.card, sx + ox * S, sy + oy * S, S, { team: 0, t: B.rt, alpha: ok ? 0.6 : 0.3, faceX: 1 });
+    const offs = c.count === 2 ? [[-0.55, 0], [0.55, 0]] : c.count === 3 ? [[0, -0.5], [-0.55, 0.4], [0.55, 0.4]] : c.count === 4 ? [[-0.5, -0.45], [0.5, -0.45], [-0.5, 0.45], [0.5, 0.45]] : [[0, 0]];
+    for (const [ox, oy] of offs) Art.drawUnit(ctx, d.card, sx + ox * S, sy + oy * S, S * US(d.card), { team: 0, t: B.rt, alpha: ok ? 0.6 : 0.3, faceX: 1 });
   };
   B.drawBanners = function (ctx, L) {
     const s = B.s, cx = L.cw / 2, cy = L.oy + 16 * L.s;
@@ -417,16 +434,19 @@
     const id = B.s.players[B.me].hand[slot];
     Au.init();
     B.sel = slot; Au.play('select');
-    B.drag = { slot, card: id, over: false, x: 0, y: 0, valid: false, sx: ev.clientX, sy: ev.clientY, moved: false };
-    ev.currentTarget.setPointerCapture && ev.currentTarget.releasePointerCapture && ev.currentTarget.releasePointerCapture(ev.pointerId);
+    B.drag = { slot, card: id, over: false, x: 0, y: 0, valid: false, sx: ev.clientX, sy: ev.clientY, moved: false,
+      trayTop: $('b-tray').getBoundingClientRect().top, touch: ev.pointerType === 'touch' };
+    ev.currentTarget.releasePointerCapture && ev.currentTarget.releasePointerCapture(ev.pointerId);
     ev.preventDefault();
+    const g = $('b-ghost'); g.querySelector('canvas').getContext('2d').drawImage(Art.cardPortrait(id, 140, 168), 0, 0);
+    B.moveGhost(ev.clientX, ev.clientY);
   };
   B.pointerMove = function (ev) {
     const d = B.drag; if (!d) return;
     if (Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) > 8) d.moved = true;
-    const trayTop = $('b-tray').getBoundingClientRect().top;
-    d.over = ev.clientY < trayTop - 4;
-    if (d.over) B.updateDragPos(ev.clientX, ev.clientY - (ev.pointerType === 'touch' ? 36 : 0));
+    d.over = ev.clientY < d.trayTop - 4;
+    if (d.over) B.updateDragPos(ev.clientX, ev.clientY - (d.touch ? 30 : 0));
+    B.moveGhost(ev.clientX, ev.clientY);
   };
   B.updateDragPos = function (px, py) {
     const d = B.drag, c = CARDS[d.card];
@@ -440,9 +460,15 @@
     d.x = x; d.y = y;
     d.valid = !Sim.placementError(B.s, B.me, d.card, x, y);
   };
+  // The card follows the finger over the tray; over the arena it turns into the unit preview.
+  B.moveGhost = function (x, y) {
+    const d = B.drag, g = $('b-ghost');
+    if (!d || !d.moved || d.over) { g.classList.remove('on'); return; }
+    g.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -70%)`; g.classList.add('on');
+  };
   B.pointerUp = function (ev) {
     const d = B.drag; if (!d) return;
-    B.drag = null;
+    B.drag = null; $('b-ghost').classList.remove('on');
     if (!d.over) { if (d.moved) B.sel = null; return; } // tap on card keeps it selected for tap-to-place
     B.tryPlay(d.card, d.x, d.y, d.valid);
     B.sel = null;
@@ -490,7 +516,7 @@
   B.init = function () {
     root.addEventListener('pointermove', B.pointerMove, { passive: true });
     root.addEventListener('pointerup', B.pointerUp);
-    root.addEventListener('pointercancel', () => { B.drag = null; });
+    root.addEventListener('pointercancel', () => { B.drag = null; $('b-ghost').classList.remove('on'); });
     $('b-canvas').addEventListener('pointerdown', B.fieldTap);
     root.addEventListener('resize', () => { if (B.active) B.resize(); });
   };
