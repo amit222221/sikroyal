@@ -7,6 +7,9 @@
   'use strict';
   const SR = root.SR = root.SR || {};
 
+  // Public match server built into the game (Settings can still override it).
+  SR.SERVER_URL = 'wss://sikroyal-server.onrender.com';
+
   const Net = {
     ws: null, status: 'idle', handlers: {}, match: null, url: '', retry: 0,
 
@@ -18,7 +21,7 @@
         let ws;
         try { ws = new WebSocket(url); } catch (e) { reject(new Error('Invalid server address')); return; }
         this.url = url; this.ws = ws; this.status = 'connecting';
-        const to = setTimeout(() => { try { ws.close(); } catch (e) { } reject(new Error('Server did not answer')); }, 6000);
+        const to = setTimeout(() => { try { ws.close(); } catch (e) { } reject(new Error('Server did not answer')); }, this.match ? 6000 : 75000);
         ws.onopen = () => {
           clearTimeout(to); this.status = 'online';
           const p = SR.Save.p;
@@ -34,6 +37,7 @@
     deviceId() { const p = SR.Save.p; if (!p.deviceId) { p.deviceId = 'd' + Math.random().toString(36).slice(2) + Date.now().toString(36); SR.Save.save(); } return p.deviceId; },
 
     queue() { this.send({ t: 'queue', deck: SR.Save.p.deck }); },
+    room(code) { this.send({ t: 'room', code: code || '', deck: SR.Save.p.deck }); },
     cancel() { this.send({ t: 'cancel' }); this.close(); },
     close() { this.match = null; if (this.ws) { try { this.ws.close(); } catch (e) { } } this.ws = null; },
     sendPlay(card, x, y) { this.send({ t: 'play', card, x, y }); },
@@ -54,6 +58,7 @@
       const B = SR.Battle;
       switch (m.t) {
         case 'queued': this.emit('queued', m); break;
+        case 'room': this.emit('room', m); break;
         case 'match':
           this.match = { id: m.matchId, token: m.token, you: m.you, over: false };
           this.emit('match', m);

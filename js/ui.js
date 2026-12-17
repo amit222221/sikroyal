@@ -465,20 +465,27 @@
     UI.confirm('Leave the battle? It will count as a loss.', () => SR.Battle.forfeit(), 'LEAVE');
   };
 
-  UI.startOnline = async function () {
-    const url = (Save.p.settings.server || '').trim();
-    if (!url) {
-      UI.openModal(html`<h3>Online 1v1</h3><button class="close">✕</button>
-        <p class="ci-desc">Online battles run on a SIK ROYAL match server (it lives in the project's <b>server/</b> folder). Enter its address to play real opponents:</p>
-        <input class="field" id="on-url" placeholder="wss://your-server.example">
-        <div class="modal-actions"><button class="btn btn-gold" id="on-go">CONNECT</button></div>`);
-      $('on-go').onclick = () => { const v = $('on-url').value.trim(); if (!/^wss?:\/\//.test(v)) { UI.toast('Address must start with wss:// or ws://'); return; } Save.p.settings.server = v; Save.save(); UI.closeModal(); UI.startOnline(); };
-      return;
-    }
+  UI.startOnline = function () {
+    UI.openModal(html`<h3>Online 1v1</h3><button class="close">✕</button>
+      <p class="ci-desc">Play a friend on any phone (iPhone or Android), or a random opponent.</p>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:6px">
+        <button class="btn btn-gold" id="on-host">PLAY A FRIEND: GET A CODE</button>
+        <div style="display:flex;gap:8px"><input class="field" id="on-code" inputmode="numeric" maxlength="5" placeholder="Friend's code" style="flex:1;text-align:center;font-size:20px;letter-spacing:4px">
+          <button class="btn btn-blue" id="on-join">JOIN</button></div>
+        <button class="btn btn-grey" id="on-random">RANDOM OPPONENT</button>
+      </div>`);
+    $('on-host').onclick = () => { UI.closeModal(); UI.goOnline('host'); };
+    $('on-join').onclick = () => { const v = $('on-code').value.replace(/\D/g, ''); if (v.length < 4) { UI.toast('Enter the 4-digit code'); return; } UI.closeModal(); UI.goOnline('join', v); };
+    $('on-random').onclick = () => { UI.closeModal(); UI.goOnline('random'); };
+  };
+
+  UI.goOnline = async function (kind, code) {
+    const url = ((Save.p.settings.server || '').trim()) || SR.SERVER_URL;
     UI.matchmaking(null, null);
-    $('mm-title').textContent = 'Connecting…';
+    $('mm-title').textContent = 'Connecting… (first connection can take up to a minute)';
     const Net = SR.Net;
     Net.on('queued', () => ($('mm-title').textContent = 'Searching for an opponent…'));
+    Net.on('room', m => { $('mm-title').innerHTML = 'Your code: <b style="font-size:1.6em;letter-spacing:6px">' + m.code + '</b><br>Tell your friend to tap ONLINE 1v1 → JOIN'; });
     Net.on('match', m => {
       const opp = { name: m.names[1 - m.you], trophies: m.trophies[1 - m.you] };
       UI._mmReveal && (UI._mmReveal = null);
@@ -495,8 +502,8 @@
     });
     Net.on('end', m => { const B = SR.Battle; if (B.active && !B.ended) { B.s.phase = 'ended'; B.s.winner = m.winner; B.onEnd({ winner: m.winner, reason: m.reason }); } });
     Net.on('lost', () => { if (SR.Battle.active && !SR.Battle.ended) { UI.toast('Connection lost'); SR.Battle.s.phase = 'ended'; SR.Battle.onEnd({ winner: 1 - SR.Battle.me, reason: 'disconnect' }); } });
-    Net.on('error', m => { UI.toast(m.message || 'Server error'); });
-    try { await Net.connect(url); Net.queue(); }
+    Net.on('error', m => { UI.toast(m.message || 'Server error'); if (!SR.Battle.active) { Net.close(); UI.enterMenu(); } });
+    try { await Net.connect(url); if (kind === 'random') Net.queue(); else Net.room(kind === 'join' ? code : ''); }
     catch (e) { UI.enterMenu(); UI.toast(e.message + ' (' + url + ')'); }
   };
 
